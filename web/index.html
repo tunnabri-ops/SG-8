@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SG-8 — Signal Board</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b0f14; --panel:#121922; --line:#22303f; --text:#e6edf3; --muted:#8b9bab; --accent:#39d0a5; --warn:#ffb454; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:28px 20px 8px; max-width:980px; margin:0 auto; }
+  h1 { margin:0; font-size:30px; letter-spacing:.5px; }
+  h1 span { color:var(--accent); }
+  .sub { color:var(--muted); margin:6px 0 0; }
+  main { max-width:980px; margin:0 auto; padding:16px 20px 48px; display:grid; gap:16px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; }
+  input, textarea, button { font:inherit; border-radius:9px; border:1px solid var(--line); background:#0d141c; color:var(--text); padding:9px 12px; }
+  input { flex:1; min-width:180px; }
+  textarea { width:100%; min-height:90px; resize:vertical; }
+  button { cursor:pointer; background:#173327; border-color:#245c46; }
+  button:hover { background:#1d4232; }
+  button.ghost { background:#0d141c; }
+  .stats { display:flex; gap:18px; flex-wrap:wrap; color:var(--muted); font-size:14px; }
+  .stats b { color:var(--text); font-size:20px; display:block; }
+  .cluster { border-top:1px solid var(--line); padding:14px 0; }
+  .cluster:first-child { border-top:0; }
+  .score { display:inline-block; min-width:44px; text-align:center; font-weight:700; color:#06231a; background:var(--accent); border-radius:8px; padding:2px 8px; margin-right:10px; }
+  .score.mid { background:var(--warn); }
+  .headline { font-size:17px; font-weight:650; }
+  .meta { color:var(--muted); font-size:13px; margin:4px 0 6px 54px; }
+  .reports { margin:0 0 0 54px; padding:0; list-style:none; font-size:14px; }
+  .reports a { color:#7cc7ff; text-decoration:none; }
+  .reports a:hover { text-decoration:underline; }
+  .tag { display:inline-block; border:1px solid var(--line); border-radius:999px; padding:0 8px; font-size:12px; color:var(--muted); margin-right:6px; }
+  .watch { color:var(--warn); }
+  .terms { color:var(--muted); font-size:14px; }
+  .terms code { color:var(--accent); }
+  footer { color:var(--muted); font-size:13px; text-align:center; padding:0 20px 32px; }
+  @media (max-width:640px){ .meta,.reports{margin-left:0} }
+</style>
+</head>
+<body>
+<header>
+  <h1>SG<span>-8</span> Signal Board</h1>
+  <p class="sub">Your feeds, clustered by story and ranked by a transparent signal score. Runs entirely in this page — no account, no API key.</p>
+</header>
+<main>
+  <section class="panel">
+    <div class="row">
+      <input id="watch" placeholder="Watchlist terms, e.g. earthquake, ai:2, rates" aria-label="Watchlist terms">
+      <input id="search" placeholder="Filter stories…" aria-label="Filter stories">
+      <button id="sample" class="ghost">Load sample</button>
+      <button id="download">Download briefing (.md)</button>
+    </div>
+    <p class="sub" style="margin:12px 0 6px">…or paste an RSS/Atom feed, a JSON Feed, or a JSON array of items:</p>
+    <textarea id="paste" placeholder="&lt;rss version=&quot;2.0&quot;&gt;…  or  [{&quot;title&quot;:&quot;…&quot;,&quot;source&quot;:&quot;…&quot;}]"></textarea>
+    <div class="row" style="margin-top:10px"><button id="load">Load pasted feed</button><span class="sub" id="msg"></span></div>
+  </section>
+  <section class="panel"><div class="stats" id="stats"></div></section>
+  <section class="panel" id="board"></section>
+  <section class="panel"><strong>Rising terms</strong><p class="terms" id="terms"></p></section>
+</main>
+<footer>Scores are heuristics (recency · source diversity · corroboration · watchlist · categories), not importance judgements. SG-8 · MIT</footer>
+<script>
+'use strict';
+const STOP = new Set('the a an and or of to in on for with at by from as is are was were be been it its this that after before over into about says said will would can could new more than then they their there what when where which while who how all any not but so only also just out up down'.split(' '));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tokens = t => String(t || '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !STOP.has(w));
+let items = [];
+
+function sample() {
+  const h = 3600000, now = Date.now();
+  const mk = (title, source, ago, categories, summary) => ({ title, source, categories, summary,
+    url: 'https://example.com/' + title.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+    publishedAt: new Date(now - ago * h).toISOString() });
+  return [
+    mk('Central bank holds rates steady as inflation cools for third month','Wire Service',2,['economy'],'Policymakers kept the benchmark rate unchanged, citing cooling inflation.'),
+    mk('Central bank keeps rates unchanged, inflation cools again','Market Daily',3,['economy','markets'],'The central bank held rates steady for a third month as inflation cooled.'),
+    mk('Inflation cools, central bank holds rates steady','Global Post',5,['economy'],'Inflation cooled again and the central bank left rates where they were.'),
+    mk('Open-source model tops coding benchmark with half the parameters','Tech Review',4,['ai'],'A community-trained model beat larger rivals on a public coding benchmark.'),
+    mk('Community model beats giants on coding benchmark','Dev Weekly',6,['ai'],'The open-source release topped the coding benchmark despite its small size.'),
+    mk('River levels rise after week of heavy rain, towns prepare sandbags','Regional News',1,['weather'],'Emergency crews warned rivers could burst banks after a week of rain.'),
+    mk('Towns sandbag as river levels keep rising','Wire Service',2,['weather','climate'],'River levels rose again overnight; towns prepared sandbags.'),
+    mk('City council approves night bus network after two-year campaign','City Gazette',9,['transport'],'The night bus network starts in spring with twelve routes.'),
+    mk('New telescope array releases first deep-field images','Science Journal',12,['science'],'Astronomers published the first images from the new telescope array.'),
+    mk('Deep-field images from new telescope array stun astronomers','Global Post',14,['science'],'The telescope array deep-field images show galaxies never seen before.'),
+  ];
+}
+
+function parsePasted(text) {
+  text = text.trim();
+  if (text.startsWith('{') || text.startsWith('[')) {
+    const data = JSON.parse(text);
+    const list = Array.isArray(data) ? data : (data.items || []);
+    return list.map(it => ({ title: it.title || '', url: it.url || it.external_url || it.link || '',
+      summary: it.summary || it.content_text || it.description || '', source: it.source || data.title || 'pasted',
+      categories: it.tags || it.categories || [], publishedAt: it.date_published || it.publishedAt || null }));
+  }
+  const doc = new DOMParser().parseFromString(text, 'text/xml');
+  const feedTitle = doc.querySelector('channel > title, feed > title')?.textContent?.trim() || 'pasted feed';
+  const nodes = [...doc.querySelectorAll('item, entry')];
+  return nodes.map(n => {
+    const get = sel => n.querySelector(sel)?.textContent?.trim() || '';
+    const linkEl = n.querySelector('link');
+    return { title: get('title'), url: linkEl?.getAttribute('href') || linkEl?.textContent?.trim() || '',
+      summary: get('description') || get('summary'), source: feedTitle,
+      categories: [...n.querySelectorAll('category')].map(c => c.getAttribute('term') || c.textContent.trim()).filter(Boolean),
+      publishedAt: get('pubDate') || get('published') || get('updated') || null };
+  }).filter(i => i.title);
+}
+
+function analyse(list, watchText) {
+  const seen = new Set(), unique = [];
+  for (const i of list) {
+    const key = (i.url || tokens(i.title).sort().join(' ')).toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key); unique.push(i);
+  }
+  const sets = unique.map(i => { const t = new Set(tokens(i.title)); return t.size >= 3 ? t : new Set(tokens(i.title + ' ' + (i.summary || '').slice(0, 200))); });
+  const parent = unique.map((_, i) => i);
+  const find = x => parent[x] === x ? x : (parent[x] = find(parent[x]));
+  for (let i = 0; i < unique.length; i++) for (let j = i + 1; j < unique.length; j++) {
+    let inter = 0; for (const t of sets[i]) if (sets[j].has(t)) inter++;
+    if (sets[i].size && sets[j].size && inter / Math.min(sets[i].size, sets[j].size) >= 0.5) parent[find(i)] = find(j);
+  }
+  const groups = new Map();
+  unique.forEach((item, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(item); });
+  const watch = watchText.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
+    .map(s => { const [term, w] = s.split(':'); return { term: term.trim(), weight: Number(w) || 1 }; });
+  const now = Date.now();
+  const clusters = [...groups.values()].map(group => {
+    const sorted = [...group].sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')));
+    const sources = [...new Set(group.map(i => i.source))];
+    const categories = [...new Set(group.flatMap(i => i.categories || []))];
+    const latest = sorted[0].publishedAt ? new Date(sorted[0].publishedAt).getTime() : null;
+    const ageH = latest === null || Number.isNaN(latest) ? 72 : Math.max(0, (now - latest) / 3600000);
+    const hay = group.map(i => (i.title + ' ' + (i.summary || '')).toLowerCase()).join('\n');
+    const hits = watch.filter(w => hay.includes(w.term));
+    const breakdown = {
+      recency: Math.round(40 * Math.exp(-ageH / 36)),
+      diversity: Math.min(25, sources.length * 8),
+      corroboration: Math.min(15, Math.max(0, group.length - 1) * 5),
+      watchlist: Math.min(15, hits.reduce((s, h) => s + 6 * h.weight, 0)),
+      categories: Math.min(5, categories.length * 2),
+    };
+    return { headline: sorted[0].title, items: sorted, sources, categories, hits: hits.map(h => h.term),
+      latestAt: sorted[0].publishedAt, breakdown,
+      score: Math.min(100, Object.values(breakdown).reduce((a, b) => a + b, 0)) };
+  }).sort((a, b) => b.score - a.score);
+  return { clusters, unique: unique.length, removed: list.length - unique.length };
+}
+
+function render() {
+  const watch = document.getElementById('watch').value;
+  const q = document.getElementById('search').value.trim().toLowerCase();
+  const { clusters, unique, removed } = analyse(items, watch);
+  const shown = q ? clusters.filter(c => c.items.some(i => (i.title + ' ' + (i.summary || '')).toLowerCase().includes(q))) : clusters;
+  const sources = new Set(items.map(i => i.source)).size;
+  document.getElementById('stats').innerHTML =
+    `<span><b>${unique}</b>stories</span><span><b>${clusters.length}</b>clusters</span>` +
+    `<span><b>${sources}</b>sources</span><span><b>${removed}</b>duplicates removed</span>`;
+  document.getElementById('board').innerHTML = shown.length ? shown.map(c => `
+    <article class="cluster">
+      <span class="score${c.score < 45 ? ' mid' : ''}" title="${esc(Object.entries(c.breakdown).map(([k, v]) => k + ' ' + v).join(' · '))}">${c.score}</span>
+      <span class="headline">${esc(c.headline)}</span>
+      <p class="meta">${c.sources.length} source${c.sources.length === 1 ? '' : 's'} · ${c.items.length} report${c.items.length === 1 ? '' : 's'}` +
+      `${c.latestAt ? ' · ' + esc(String(c.latestAt).replace('T', ' ').slice(0, 16)) : ''}` +
+      `${c.hits.length ? ` · <span class="watch">watch: ${esc(c.hits.join(', '))}</span>` : ''}<br>` +
+      `${c.categories.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</p>
+      <ul class="reports">${c.items.map(i => `<li>[${esc(i.source)}] ${i.url ? `<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">${esc(i.title)}</a>` : esc(i.title)}</li>`).join('')}</ul>
+    </article>`).join('') : '<p class="sub">No stories match.</p>';
+  const freq = new Map();
+  for (const i of items) for (const t of new Set(tokens(i.title + ' ' + (i.summary || '')))) freq.set(t, (freq.get(t) || 0) + 1);
+  document.getElementById('terms').innerHTML = [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 14)
+    .map(([t, n]) => `<code>${esc(t)}</code> ×${n}`).join(' · ');
+  return clusters;
+}
+
+document.getElementById('sample').onclick = () => { items = sample(); document.getElementById('msg').textContent = ''; render(); };
+document.getElementById('load').onclick = () => {
+  try {
+    const parsed = parsePasted(document.getElementById('paste').value);
+    if (!parsed.length) throw new Error('no items found in that feed');
+    items = parsed;
+    document.getElementById('msg').textContent = 'Loaded ' + parsed.length + ' items.';
+    render();
+  } catch (e) { document.getElementById('msg').textContent = 'Could not parse: ' + e.message; }
+};
+document.getElementById('watch').oninput = render;
+document.getElementById('search').oninput = render;
+document.getElementById('download').onclick = () => {
+  const clusters = render();
+  const md = ['# Signal briefing — ' + new Date().toISOString().slice(0, 10), '',
+    ...clusters.slice(0, 15).flatMap((c, i) => [
+      `${i + 1}. **[${c.score}] ${c.headline}**`,
+      `   ${c.sources.join(', ')} · ${c.items.length} report(s)${c.hits.length ? ' · watch: ' + c.hits.join(', ') : ''}`,
+      ...c.items.slice(0, 3).map(it => `   - [${it.source}] ${it.title}${it.url ? ' — ' + it.url : ''}`), ''])].join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
+  a.download = 'signal-briefing.md';
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+items = sample();
+render();
+</script>
+</body>
+</html>
