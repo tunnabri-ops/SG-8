@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Example Journal</title>
+  <updated>2026-12-08T10:00:00Z</updated>
+  <entry>
+    <title>Harbour bridge reopens to traffic after storm repairs</title>
+    <link rel="alternate" href="https://example.org/bridge-reopens"/>
+    <id>urn:example:bridge</id>
+    <published>2026-12-08T08:20:00Z</published>
+    <summary>The harbour bridge reopened after storm repairs, officials confirmed.</summary>
+    <author><name>A. Reporter</name></author>
+    <category term="transport"/>
+  </entry>
+  <entry>
+    <title>Orchestra announces free open-air concert series</title>
+    <link rel="alternate" href="https://example.org/concerts"/>
+    <id>urn:example:concerts</id>
+    <published>2026-12-08T07:00:00Z</published>
+    <summary>Six free concerts are planned for the summer.</summary>
+    <category term="culture"/>
+  </entry>
+</feed>

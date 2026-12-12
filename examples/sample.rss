@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Example Wire</title>
+    <link>https://example.com/</link>
+    <description>Sample feed for SG-8</description>
+    <item>
+      <title>Harbour bridge reopens after storm repairs</title>
+      <link>https://example.com/bridge-reopens?utm_source=feed</link>
+      <description><![CDATA[The harbour bridge reopened to traffic on Monday after storm repairs finished early.]]></description>
+      <pubDate>Mon, 08 Dec 2026 08:00:00 GMT</pubDate>
+      <category>transport</category>
+      <guid>example-1</guid>
+    </item>
+    <item>
+      <title>Local library extends opening hours for exam season</title>
+      <link>https://example.com/library-hours</link>
+      <description>Students get two extra evening hours until the end of exam season.</description>
+      <pubDate>Mon, 08 Dec 2026 09:30:00 GMT</pubDate>
+      <category>education</category>
+      <guid>example-2</guid>
+    </item>
+  </channel>
+</rss>
